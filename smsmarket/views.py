@@ -52,11 +52,17 @@ def for_country(request, code):
         server = 'instantnums'
 
     rows = (
-        Pricing.objects
-        .filter(country=country, is_available=True, service__is_active=True)
-        .select_related('service')
-        .order_by('service__name')
+    Pricing.objects
+    .filter(
+        provider=server,
+        country=country,
+        is_available=True,
+        service__is_active=True,
+        service__provider=server,
     )
+    .select_related('service')
+    .order_by('service__name')
+)
 
     seen = set()
     seen_names = set()
