@@ -37,7 +37,7 @@ def marketplace_logs(request):
             'id': g.id,
             'title': g.name,
             'price': g.price,
-            'stock': max(g._actual_stock, g.stock),
+            'stock': g._actual_stock,
             'description': g.description,
             'image': g.image,
             'format_labels': g.format_labels,
