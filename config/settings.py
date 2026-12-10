@@ -1,4 +1,4 @@
-import os
+﻿import os
 
 """
 Django settings for config project.
@@ -243,7 +243,7 @@ POCKETFI_BASE_URL = config('POCKETFI_BASE_URL', default='https://api.pocketfi.ng
 POCKETFI_CALLBACK_URL = config('POCKETFI_CALLBACK_URL', default='https://pabloexchange.com/wallet/verify/')
 POCKETFI_BANK = os.getenv('POCKETFI_BANK', 'kuda')
 
-SMS_PROVIDER = config('SMS_PROVIDER', default='dummy')
+SMS_PROVIDER = config('SMS_PROVIDER', default='daisysms')
 
 DAISYSMS_API_KEY = config('DAISYSMS_API_KEY', default='')
 INSTANTNUMS_API_KEY = config('INSTANTNUMS_API_KEY', default='')
