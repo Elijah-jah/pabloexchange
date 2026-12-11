@@ -284,10 +284,10 @@ def send_gift_completion_email(order_pk, max_attempts=3):
         return False
 
     site_url = getattr(settings, "SITE_URL", "https://pabloexchange.com").rstrip("/")
-    subject = "Your gift order has been sent successfully"
+    subject = "Your gift order has been delivered successfully"
     message = f"""Hello {order.user.username},
 
-Your gift order has been sent successfully.
+Your gift order has been delivered successfully.
 
 ORDER DETAILS
 Order reference: {order.order_id}
