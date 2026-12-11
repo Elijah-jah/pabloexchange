@@ -33,22 +33,16 @@ def marketplace_logs(request):
                   .filter(subcategory=sub, is_active=True)
                   .annotate(_actual_stock=Count('items', filter=Q(items__is_sold=False)))
                   .order_by('name'))
-        products = []
-        for g in groups:
-            stock = g._actual_stock
-            products.append({
-                'id': g.id,
-                'title': g.name,
-                'price': g.price,
-                'stock': stock,
-                'description': g.description,
-                'image': g.image,
-                'format_labels': g.format_labels,
-                'category_id': sub.category_id,
-                # bulk buying
-                'allow_bulk': g.allow_bulk,
-                'bulk_max': min(g.max_per_order, stock) if g.allow_bulk else 1,
-            })
+        products = [{
+            'id': g.id,
+            'title': g.name,
+            'price': g.price,
+            'stock': g._actual_stock,
+            'description': g.description,
+            'image': g.image,
+            'format_labels': g.format_labels,
+            'category_id': sub.category_id,
+        } for g in groups]
         if products:
             sections.append({
                 'key': f'sub-{sub.id}',
@@ -64,25 +58,24 @@ def marketplace_logs(request):
     })
 
 
-def _deliver_order(order, qty=1):
-    """Deliver a log order inside the caller's atomic block: pop `qty`
-    unsold items, debit the wallet once for the full total, mark completed.
-    Returns (ok, new_balance, error).
-
+def _deliver_order(order):
+    """Deliver a log order inside the caller's atomic block: pop one unsold
+    item, debit the wallet, mark completed. Returns (ok, new_balance, error).
     On any failure the caller's transaction rolls back — nothing is charged
-    and the items stay in stock."""
+    and the item stays in stock."""
     group = order.group
     if group is None:
         return False, None, 'This product is no longer available.'
 
-    items = list(LogItem.objects
-                 .select_for_update()
-                 .filter(group=group, is_sold=False)
-                 .order_by('id')[:qty])
-    if len(items) < qty:
-        group.stock = group.actual_stock
+    item = (LogItem.objects
+            .select_for_update()
+            .filter(group=group, is_sold=False)
+            .order_by('id')
+            .first())
+    if item is None:
+        group.stock = 0
         group.save(update_fields=['stock'])
-        return False, None, f'Only {len(items)} left in stock.'
+        return False, None, 'Item is sold out.'
 
     if not can_afford(order.user, order.price):
         balance = getattr(getattr(order.user, 'wallet', None), 'balance', 0) or 0
@@ -91,25 +84,23 @@ def _deliver_order(order, qty=1):
 
     # Debit only now — credentials are guaranteed in hand.
     debit(order.user, order.price,
-          description=f'Purchase of {group.name} x{qty} ({order.order_id})',
-          meta={'group_id': group.id, 'order_id': order.id, 'quantity': qty})
+          description=f'Purchase of {group.name} ({order.order_id})',
+          meta={'group_id': group.id, 'order_id': order.id})
 
-    now = timezone.now()
-    for item in items:
-        item.is_sold = True
-        item.sold_at = now
-        item.save(update_fields=['is_sold', 'sold_at'])
+    item.is_sold = True
+    item.sold_at = timezone.now()
+    item.save(update_fields=['is_sold', 'sold_at'])
 
-    group.stock = max(0, group.stock - qty)
+    group.stock = max(0, group.stock - 1)
     group.save(update_fields=['stock'])
 
-    order.item = items[0]                # DB-enforced: one item, one sale
-    order.credentials = "\n".join(item.content for item in items)
+    order.item = item                    # DB-enforced: one item, one sale
+    order.credentials = item.content
     order.status = 'completed'
     order.save(update_fields=['item', 'credentials', 'status'])
 
-    logger.info('Log order %s delivered x%d (user %s, group %s)',
-                order.order_id, qty, order.user_id, group.id)
+    logger.info('Log order %s delivered (user %s, group %s)',
+                order.order_id, order.user_id, group.id)
     return True, get_balance(order.user), None
 
 
@@ -117,11 +108,12 @@ def _deliver_order(order, qty=1):
 @require_POST
 @transaction.atomic
 def purchase_log(request, pk):
-    """Buy a log (1..N units): validate qty, stock + balance, create the
-    order, deliver it — all in one atomic transaction.
+    """Buy a log: validate stock + balance, create the order, deliver it —
+    all in one atomic transaction.
 
     Success returns the credentials immediately. ANY failure rolls the whole
-    thing back: no order, no charge, stock untouched, exact reason given."""
+    thing back: no order, no charge, stock untouched, and the customer sees
+    the exact reason."""
     group = get_object_or_404(
         LogGroup.objects.select_for_update().select_related('subcategory'),
         pk=pk, is_active=True,
@@ -132,25 +124,13 @@ def purchase_log(request, pk):
         group.stock = real_stock
         group.save(update_fields=['stock'])
 
-    # ---- quantity (bulk only; anything else is forced to 1) ----
-    qty = 1
-    if group.allow_bulk:
-        try:
-            qty = int(request.POST.get('qty') or 1)
-        except (TypeError, ValueError):
-            qty = 1
-        qty = max(1, min(qty, group.max_per_order))
+    if real_stock <= 0:
+        return JsonResponse({'success': False, 'error': 'Item is sold out.'}, status=400)
 
-    if real_stock < qty:
-        return JsonResponse({'success': False,
-                             'error': f'Only {real_stock} left in stock.'},
-                            status=400)
-
-    total = group.price * qty
-    if not can_afford(request.user, total):
+    if not can_afford(request.user, group.price):
         balance = getattr(getattr(request.user, 'wallet', None), 'balance', 0) or 0
         return JsonResponse({'success': False,
-                             'error': (f'Insufficient funds. You need \u20A6{total:,.2f} '
+                             'error': (f'Insufficient funds. You need \u20A6{group.price:,.2f} '
                                        f'but your balance is \u20A6{balance:,.2f}.')},
                             status=400)
 
@@ -159,19 +139,17 @@ def purchase_log(request, pk):
         group=group,
         group_name=group.name,
         description=group.description or '',
-        price=total,
-        quantity=qty,
+        price=group.price,
         credentials='',
         status='waiting',   # transient: completed by _deliver_order in this same transaction
     )
-    logger.info('Log order %s reserved x%d (user %s, group %s)',
-                order.order_id, qty, request.user.id, group.id)
+    logger.info('Log order %s reserved (user %s, group %s)',
+                order.order_id, request.user.id, group.id)
 
-    ok, new_balance, err = _deliver_order(order, qty)
+    ok, new_balance, err = _deliver_order(order)
     if ok:
         return JsonResponse({'success': True, 'status': 'completed',
                              'order_id': order.order_id,
-                             'quantity': qty,
                              'creds': order.credentials,
                              'format_label': group.format_labels,
                              'price': str(order.price),
@@ -193,7 +171,6 @@ def deliver_log(request, pk):
     if order.status == 'completed' and order.credentials:
         return JsonResponse({'success': True, 'status': 'completed',
                              'order_ref': order.order_id,
-                             'quantity': order.quantity,
                              'creds': order.credentials,
                              'format_label': order.group.format_labels if order.group else ''})
 

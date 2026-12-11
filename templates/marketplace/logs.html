@@ -7,64 +7,6 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/services.css' %}?v=5">
-<style>
-/* ---- bulk quantity (self-contained; does not touch services.css) ---- */
-.lm-qty{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 14px 0 0;
-    padding: 12px 14px;
-    background: #f6f9ff;
-    border: 1px solid #e2e9f5;
-    border-radius: 12px;
-}
-.lm-qty-label{ font-size: 13px; font-weight: 600; color: #475569; }
-.lm-qty-ctrl{ display: flex; align-items: center; gap: 8px; }
-.lm-qty-ctrl button{
-    width: 34px; height: 34px;
-    border-radius: 10px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #0f172a;
-    font-size: 18px;
-    font-weight: 700;
-    cursor: pointer;
-    line-height: 1;
-    transition: background .15s, border-color .15s;
-}
-.lm-qty-ctrl button:hover{ background: #eef4ff; border-color: #93c5fd; }
-.lm-qty-ctrl input{
-    width: 58px; height: 34px;
-    text-align: center;
-    border-radius: 10px;
-    border: 1px solid #cbd5e1;
-    font-size: 15px;
-    font-weight: 700;
-    color: #0f172a;
-    outline: none;
-}
-.lm-qty-ctrl input:focus{ border-color: #3b82f6; }
-.lm-qty-max{ font-size: 11px; color: #64748b; }
-.lm-total{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 12px 0 0;
-    padding: 12px 14px;
-    background: #0f172a;
-    border-radius: 12px;
-    color: #ffffff;
-}
-.lm-total span{ font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; opacity: .75; }
-.lm-total strong{ font-size: 17px; }
-.lm-cred-line{ display: block; padding: 6px 0; border-bottom: 1px dashed rgba(148,163,184,.35); }
-.lm-cred-line:last-child{ border-bottom: none; }
-@media (max-width: 480px){
-    .lm-qty{ flex-wrap: wrap; }
-}
-</style>
 {% endblock %}
 
 {% block content %}
@@ -122,9 +64,7 @@
                      data-desc="{{ product.description|default:''|lower }}"
                      data-fulldesc="{{ product.description|default:'' }}"
                      data-image="{% if product.image %}{{ product.image.url }}{% endif %}"
-                     data-format="{{ product.format_labels|default:'UID | PASSWORD | EMAIL PASSWORD | 2FA | RECOVERY EMAIL' }}"
-                     data-allow-bulk="{{ product.allow_bulk|yesno:'1,0' }}"
-                     data-bulk-max="{{ product.bulk_max }}">
+                     data-format="{{ product.format_labels|default:'UID | PASSWORD | EMAIL PASSWORD | 2FA | RECOVERY EMAIL' }}">
 
                 <div class="prod-card-top">
                     <div class="prod-img-wrap">
@@ -190,21 +130,6 @@
         </div>
 
         <div class="lm-price mono" id="modalPrice">&#8358;0.00</div>
-
-        <!-- bulk quantity stepper (only for allow_bulk groups) -->
-        <div class="lm-qty" id="qtyRow" hidden>
-            <span class="lm-qty-label">Quantity</span>
-            <div class="lm-qty-ctrl">
-                <button type="button" id="qtyMinus" aria-label="Decrease">&minus;</button>
-                <input type="number" id="qtyInput" value="1" min="1" step="1">
-                <button type="button" id="qtyPlus" aria-label="Increase">+</button>
-            </div>
-            <span class="lm-qty-max" id="qtyMaxNote"></span>
-        </div>
-        <div class="lm-total" id="totalRow" hidden>
-            <span>Total</span>
-            <strong class="mono" id="modalTotal">&#8358;0.00</strong>
-        </div>
 
         <div class="lm-format">
             <span class="lm-format-label">Format</span>
@@ -285,15 +210,6 @@
     var modalNoBtn = document.getElementById("modalNoBtn");
     var modalError = document.getElementById("modalError");
 
-    /* bulk elements */
-    var qtyRow = document.getElementById("qtyRow");
-    var qtyMinus = document.getElementById("qtyMinus");
-    var qtyPlus = document.getElementById("qtyPlus");
-    var qtyInput = document.getElementById("qtyInput");
-    var qtyMaxNote = document.getElementById("qtyMaxNote");
-    var totalRow = document.getElementById("totalRow");
-    var modalTotal = document.getElementById("modalTotal");
-
     var logOrderId = document.getElementById("logOrderId");
     var logFormatLabel = document.getElementById("logFormatLabel");
     var logCredsText = document.getElementById("logCredsText");
@@ -305,11 +221,6 @@
     var toastTimer = null;
 
     var currentCard = null;
-
-    /* bulk state */
-    var bulkOn = false;
-    var bulkMax = 1;
-    var unitPrice = 0;
 
     /* ---------- TOAST ---------- */
     function showToast(msg) {
@@ -337,34 +248,6 @@
     function escapeAttr(s) {
         return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     }
-
-    /* ---------- BULK HELPERS ---------- */
-    function currentQty() {
-        var q = parseInt(qtyInput.value || "1", 10);
-        if (isNaN(q)) q = 1;
-        if (q < 1) q = 1;
-        if (q > bulkMax) q = bulkMax;
-        qtyInput.value = q;
-        return q;
-    }
-
-    function refreshTotal() {
-        if (!bulkOn) return;
-        var q = currentQty();
-        modalTotal.textContent = naira(unitPrice * q);
-        qtyMaxNote.textContent = "max " + bulkMax;
-    }
-
-    qtyMinus.addEventListener("click", function () {
-        qtyInput.value = Math.max(1, currentQty() - 1);
-        refreshTotal();
-    });
-    qtyPlus.addEventListener("click", function () {
-        qtyInput.value = Math.min(bulkMax, currentQty() + 1);
-        refreshTotal();
-    });
-    qtyInput.addEventListener("change", refreshTotal);
-    qtyInput.addEventListener("input", refreshTotal);
 
     /* ---------- CATEGORY + SEARCH FILTERS ---------- */
     function applyFilter() {
@@ -413,6 +296,7 @@
             .forEach(function (el) { el.textContent = txt; });
     }
 
+    /* ---------- RESERVE -> DELIVER FLOW ---------- */
     /* ---------- CARD CLICK -> CONFIRM ---------- */
     allCards.forEach(function (card) {
         card.addEventListener("click", function () {
@@ -420,24 +304,9 @@
 
             modalProductName.textContent = card.querySelector(".prod-name").textContent;
             modalProductDesc.textContent = card.getAttribute("data-fulldesc") || "No description for this product.";
+            modalPrice.textContent = naira(card.getAttribute("data-price"));
             modalFormatLabel.textContent = card.getAttribute("data-format") || "UID | PASSWORD | EMAIL PASSWORD | 2FA | RECOVERY EMAIL";
             modalError.hidden = true;
-
-            unitPrice = parseFloat(card.getAttribute("data-price") || "0");
-            modalPrice.textContent = naira(unitPrice);
-
-            /* bulk setup */
-            bulkOn = card.getAttribute("data-allow-bulk") === "1";
-            var stock = parseInt(card.getAttribute("data-stock") || "0", 10);
-            bulkMax = parseInt(card.getAttribute("data-bulk-max") || "1", 10);
-            if (bulkMax < 1) bulkMax = 1;
-            if (stock > 0 && bulkMax > stock) bulkMax = stock;
-
-            qtyRow.hidden = !bulkOn;
-            totalRow.hidden = !bulkOn;
-            qtyInput.value = 1;
-            qtyInput.max = bulkMax;
-            refreshTotal();
 
             var img = card.getAttribute("data-image");
             if (img) {
@@ -447,6 +316,7 @@
                 modalIcon.innerHTML = '<i class="bi bi-question-lg"></i>';
             }
 
+            var stock = parseInt(card.getAttribute("data-stock") || "0", 10);
             modalYesBtn.disabled = stock <= 0;
             modalYesBtn.textContent = stock > 0 ? "Yes, Continue" : "Sold Out";
 
@@ -459,10 +329,9 @@
     modalYesBtn.addEventListener("click", function () {
         if (!currentCard || modalYesBtn.disabled) { return; }
 
-        var qty = bulkOn ? currentQty() : 1;
-        var total = unitPrice * qty;
+        var price = parseFloat(currentCard.getAttribute("data-price") || "0");
 
-        if (walletBalance > 0 && total > walletBalance) {
+        if (walletBalance > 0 && price > walletBalance) {
             modalError.textContent = "Insufficient wallet balance. Please fund your wallet and try again.";
             modalError.hidden = false;
             return;
@@ -480,10 +349,8 @@
             method: "POST",
             headers: {
                 "X-CSRFToken": csrf,
-                "X-Requested-With": "XMLHttpRequest",
-                "Content-Type": "application/x-www-form-urlencoded"
-            },
-            body: "qty=" + qty
+                "X-Requested-With": "XMLHttpRequest"
+            }
         })
         .then(function (r) { return r.json(); })
         .then(function (data) {
@@ -495,34 +362,17 @@
                 logOrderId.hidden = !data.order_id;
 
                 if (data.format_label) logFormatLabel.textContent = data.format_label;
-
-                /* bulk: one line per unit; single: plain text */
-                var lines = String(data.creds || "").split(/\r?\n/).filter(function (l) { return l.trim() !== ""; });
-                logCredsText.innerHTML = "";
-                lines.forEach(function (line) {
-                    var span = document.createElement("span");
-                    span.className = "lm-cred-line";
-                    span.textContent = line;
-                    logCredsText.appendChild(span);
-                });
-                if (!lines.length) logCredsText.textContent = "\u2014";
+                logCredsText.textContent = data.creds || "\u2014";
 
                 if (data.new_balance) updateWallet(parseFloat(data.new_balance));
 
-                /* update stock on the card (decrement by purchased qty) */
-                var bought = parseInt(data.quantity || "1", 10);
+                /* update stock on the card */
                 var stockEl = currentCard.querySelector(".prod-stock");
                 var stock = parseInt(currentCard.getAttribute("data-stock") || "0", 10);
                 if (stockEl && stock > 0) {
-                    var remaining = stock - bought;
-                    if (remaining > 0) {
-                        stockEl.textContent = remaining + " pcs.";
-                        currentCard.setAttribute("data-stock", String(remaining));
-                        if (bulkOn) {
-                            bulkMax = Math.min(bulkMax, remaining);
-                            qtyInput.max = bulkMax;
-                            refreshTotal();
-                        }
+                    if (stock > 1) {
+                        stockEl.textContent = (stock - 1) + " pcs.";
+                        currentCard.setAttribute("data-stock", String(stock - 1));
                     } else {
                         stockEl.textContent = "Sold out";
                         stockEl.classList.add("out");
