@@ -50,6 +50,8 @@ class LogGroupAdmin(admin.ModelAdmin):
         'price',
         'stock',
         'actual_stock',
+        'allow_bulk',
+        'max_per_order',
         'is_active',
         'created_at',
     )
@@ -57,9 +59,10 @@ class LogGroupAdmin(admin.ModelAdmin):
         'subcategory__category',
         'subcategory',
         'is_active',
+        'allow_bulk',
     )
     search_fields = ('name', 'description')
-    list_editable = ('price', 'is_active')
+    list_editable = ('price', 'allow_bulk', 'max_per_order', 'is_active')
     readonly_fields = ('stock',)
     inlines = [LogItemInline]
 
@@ -138,6 +141,7 @@ class LogOrderAdmin(admin.ModelAdmin):
         'group_name',
         'user',
         'price',
+        'quantity',
         'status',
         'created_at',
     )
@@ -152,6 +156,7 @@ class LogOrderAdmin(admin.ModelAdmin):
         'item',
         'group_name',
         'price',
+        'quantity',
         'credentials',
         'status',
         'created_at',

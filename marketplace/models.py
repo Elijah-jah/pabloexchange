@@ -43,6 +43,15 @@ class LogGroup(models.Model):
     stock = models.PositiveIntegerField(default=0)
     image = models.ImageField(upload_to='log_groups/', blank=True, null=True)
     is_active = models.BooleanField(default=True)
+
+    # ---- bulk buying ----
+    allow_bulk = models.BooleanField(
+        default=False,
+        help_text='Show a quantity selector on the buy card for this group')
+    max_per_order = models.PositiveIntegerField(
+        default=10,
+        help_text='Maximum units a customer can buy in one order (bulk only)')
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -103,12 +112,13 @@ class LogOrder(models.Model):
                               null=True, blank=True, related_name='orders')
     item = models.OneToOneField(LogItem, on_delete=models.SET_NULL,
                                 null=True, blank=True, related_name='order',
-                                help_text='The exact cred line delivered — one item can only ever be sold once')
+                                help_text='First cred line delivered (bulk orders deliver more - see credentials snapshot)')
     order_id = models.CharField(max_length=20, unique=True, editable=False,
                                 blank=True)
     group_name = models.CharField(max_length=150)
     description = models.TextField(blank=True, default='')
     price = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveIntegerField(default=1)
     credentials = models.TextField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='waiting')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -122,4 +132,4 @@ class LogOrder(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f'{self.order_id} — {self.group_name} — ₦{self.price} [{self.status}]'
+        return f'{self.order_id} — {self.group_name} ×{self.quantity} — ₦{self.price} [{self.status}]'
