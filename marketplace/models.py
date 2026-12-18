@@ -97,20 +97,42 @@ class LogOrder(models.Model):
         ('expired', 'Expired'),
     )
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-                             related_name='log_orders')
-    group = models.ForeignKey(LogGroup, on_delete=models.SET_NULL,
-                              null=True, blank=True, related_name='orders')
-    item = models.OneToOneField(LogItem, on_delete=models.SET_NULL,
-                                null=True, blank=True, related_name='order',
-                                help_text='The exact cred line delivered — one item can only ever be sold once')
-    order_id = models.CharField(max_length=20, unique=True, editable=False,
-                                blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='log_orders'
+    )
+    group = models.ForeignKey(
+        LogGroup,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='orders'
+    )
+    item = models.OneToOneField(
+        LogItem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='order',
+        help_text='The exact cred line delivered — one item can only ever be sold once'
+    )
+    order_id = models.CharField(
+        max_length=20,
+        unique=True,
+        editable=False,
+        blank=True
+    )
     group_name = models.CharField(max_length=150)
     description = models.TextField(blank=True, default='')
     price = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveIntegerField(default=1)
     credentials = models.TextField()
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='waiting')
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='waiting'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
