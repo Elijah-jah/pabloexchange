@@ -243,9 +243,9 @@ POCKETFI_BASE_URL = config('POCKETFI_BASE_URL', default='https://api.pocketfi.ng
 POCKETFI_CALLBACK_URL = config('POCKETFI_CALLBACK_URL', default='https://pabloexchange.com/wallet/verify/')
 POCKETFI_BANK = os.getenv('POCKETFI_BANK', 'kuda')
 
-SMS_PROVIDER = config('SMS_PROVIDER', default='daisysms')
 
-DAISYSMS_API_KEY = config('DAISYSMS_API_KEY', default='')
+
+
 INSTANTNUMS_API_KEY = config('INSTANTNUMS_API_KEY', default='')
 INSTANTNUMS_BASE_URL = config('INSTANTNUMS_BASE_URL', default='https://instantnums.com')
 
@@ -347,3 +347,12 @@ PASSWORD_RESET_TIMEOUT = 3600
 
 # Gift-order support inbox
 SUPPORT_EMAIL = config("SUPPORT_EMAIL", default="pabloexchange1120@gmail.com")
+
+DARASMS_API_KEY = config('DARASMS_API_KEY', default='')
+DARASMS_BASE_URL = config(
+    'DARASMS_BASE_URL',
+    default='https://darasms.com/stubs/handler_api.php'
+)
+DARASMS_MAX_PRICE = config('DARASMS_MAX_PRICE', default=50, cast=float)
+
+SMS_PROVIDER = config('SMS_PROVIDER', default='darasms')
