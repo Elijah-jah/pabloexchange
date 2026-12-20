@@ -6,25 +6,8 @@ from django.utils.html import format_html
 
 from .models import (
     MailCampaign,
-    CampaignRecipient,
     UnsubscribedUser,
 )
-
-
-class CampaignRecipientInline(admin.TabularInline):
-    model = CampaignRecipient
-    extra = 0
-    can_delete = False
-    show_change_link = True
-
-    fields = (
-        "email",
-        "status",
-        "error_message",
-        "sent_at",
-    )
-
-    readonly_fields = fields
 
 
 @admin.register(MailCampaign)
@@ -34,7 +17,7 @@ class MailCampaignAdmin(admin.ModelAdmin):
         "admin/mailcampaigns/mailcampaign/add_form.html"
     )
 
-    inlines = [CampaignRecipientInline]
+    
 
     list_display = (
         "subject",
@@ -263,35 +246,3 @@ class UnsubscribedUserAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
-
-
-@admin.register(CampaignRecipient)
-class CampaignRecipientAdmin(admin.ModelAdmin):
-
-    list_display = (
-        "email",
-        "campaign",
-        "status",
-        "sent_at",
-    )
-
-    list_filter = (
-        "status",
-        "created_at",
-    )
-
-    search_fields = (
-        "email",
-        "campaign__subject",
-    )
-
-    readonly_fields = (
-        "campaign",
-        "user",
-        "email",
-        "unsubscribe_token",
-        "status",
-        "error_message",
-        "sent_at",
-        "created_at",
-    )

@@ -22,16 +22,12 @@ User = get_user_model()
 
 def get_campaign_recipients():
     """
-    Return active customers who are eligible for campaign emails.
-    Exclude customers who have unsubscribed.
+    Return every registered user with an email address.
+    Exclude only users who have unsubscribed.
     """
 
     return (
         User.objects
-        .filter(
-            is_active=True,
-            marketing_email_consent=True,
-        )
         .exclude(email="")
         .exclude(
             email__in=UnsubscribedUser.objects.values("email")
