@@ -1,4 +1,6 @@
+
 import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -26,9 +28,7 @@ class MailCampaign(models.Model):
     )
 
     total_recipients = models.PositiveIntegerField(default=0)
-
     successful_deliveries = models.PositiveIntegerField(default=0)
-
     failed_sends = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -78,15 +78,19 @@ class CampaignRecipient(models.Model):
 
     email = models.EmailField()
 
+    unsubscribe_token = models.UUIDField(
+    default=uuid.uuid4,
+    unique=True,
+    editable=False,
+)
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
         default="pending",
     )
 
-    error_message = models.TextField(
-        blank=True,
-    )
+    error_message = models.TextField(blank=True)
 
     sent_at = models.DateTimeField(
         null=True,
@@ -108,15 +112,17 @@ class CampaignRecipient(models.Model):
         return f"{self.email} - {self.campaign.subject}"
 
 
-class CampaignSubscription(models.Model):
+class UnsubscribedUser(models.Model):
 
-    user = models.OneToOneField(
+    user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="campaign_subscription",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="campaign_unsubscriptions",
     )
 
-    is_subscribed = models.BooleanField(default=True)
+    email = models.EmailField(unique=True)
 
     unsubscribe_token = models.UUIDField(
         default=uuid.uuid4,
@@ -124,17 +130,12 @@ class CampaignSubscription(models.Model):
         editable=False,
     )
 
-    subscribed_at = models.DateTimeField(auto_now_add=True)
-
-    unsubscribed_at = models.DateTimeField(
-        null=True,
-        blank=True,
-    )
+    unsubscribed_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        status = "Subscribed" if self.is_subscribed else "Unsubscribed"
-        return f"{self.user.email} - {status}"
+        return self.email
 
     class Meta:
-        verbose_name = "Campaign Subscription"
-        verbose_name_plural = "Campaign Subscriptions"
+        ordering = ["-unsubscribed_at"]
+        verbose_name = "Unsubscribed User"
+        verbose_name_plural = "Unsubscribed Users"

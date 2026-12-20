@@ -4,29 +4,27 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 
-from .models import CampaignSubscription
+from .models import CampaignRecipient, UnsubscribedUser
 
 
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 def unsubscribe(request, token):
 
-    subscription = get_object_or_404(
-        CampaignSubscription,
+    recipient = get_object_or_404(
+        CampaignRecipient,
         unsubscribe_token=token,
     )
 
-    # One-click unsubscribe requests from email providers
     if request.method == "POST":
 
-        subscription.is_subscribed = False
-        subscription.unsubscribed_at = timezone.now()
-
-        subscription.save(
-            update_fields=[
-                "is_subscribed",
-                "unsubscribed_at",
-            ]
+        # Save the email address permanently in the unsubscribe list.
+        UnsubscribedUser.objects.get_or_create(
+            email=recipient.email.lower(),
+            defaults={
+                "user": recipient.user,
+                "unsubscribed_at": timezone.now(),
+            },
         )
 
         return render(
@@ -34,8 +32,7 @@ def unsubscribe(request, token):
             "mailcampaigns/unsubscribe_success.html",
         )
 
-    # GET only displays the confirmation page.
-    # It does not unsubscribe the user automatically.
+    # GET displays the confirmation page without unsubscribing.
     return render(
         request,
         "mailcampaigns/unsubscribe_confirm.html",

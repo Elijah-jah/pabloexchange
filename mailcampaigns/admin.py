@@ -3,13 +3,11 @@ from django.contrib import admin, messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
 from django.utils.html import format_html
-from django.template.loader import render_to_string
-from django.utils import timezone
 
 from .models import (
     MailCampaign,
     CampaignRecipient,
-    CampaignSubscription,
+    UnsubscribedUser,
 )
 
 
@@ -17,6 +15,7 @@ class CampaignRecipientInline(admin.TabularInline):
     model = CampaignRecipient
     extra = 0
     can_delete = False
+    show_change_link = True
 
     fields = (
         "email",
@@ -26,14 +25,13 @@ class CampaignRecipientInline(admin.TabularInline):
     )
 
     readonly_fields = fields
-    show_change_link = True
 
 
 @admin.register(MailCampaign)
 class MailCampaignAdmin(admin.ModelAdmin):
 
-    change_form_template = (
-        "admin/mailcampaigns/mailcampaign/change_form.html"
+    add_form_template = (
+        "admin/mailcampaigns/mailcampaign/add_form.html"
     )
 
     inlines = [CampaignRecipientInline]
@@ -85,11 +83,6 @@ class MailCampaignAdmin(admin.ModelAdmin):
     def get_urls(self):
         custom_urls = [
             path(
-                "<path:object_id>/preview/",
-                self.admin_site.admin_view(self.preview_view),
-                name="mailcampaigns_mailcampaign_preview",
-            ),
-            path(
                 "<path:object_id>/send/",
                 self.admin_site.admin_view(self.send_view),
                 name="mailcampaigns_mailcampaign_send",
@@ -99,20 +92,18 @@ class MailCampaignAdmin(admin.ModelAdmin):
         return custom_urls + super().get_urls()
 
     def campaign_actions(self, obj):
-        preview_url = reverse(
-            "admin:mailcampaigns_mailcampaign_preview",
-            args=[obj.pk],
-        )
-
         send_url = reverse(
             "admin:mailcampaigns_mailcampaign_send",
             args=[obj.pk],
         )
 
+        if obj.status == "sent":
+            return format_html(
+                '<span style="color:green;font-weight:600;">Sent</span>'
+            )
+
         return format_html(
-            '<a class="button" href="{}">Preview</a> '
             '<a class="button" href="{}">Send</a>',
-            preview_url,
             send_url,
         )
 
@@ -141,44 +132,17 @@ class MailCampaignAdmin(admin.ModelAdmin):
 
         super().save_model(request, obj, form, change)
 
-    def preview_view(self, request, object_id):
-        campaign = get_object_or_404(
-            MailCampaign,
-            pk=object_id,
-        )
-
-        if not self.has_change_permission(request, campaign):
-            self.message_user(
-                request,
-                "You do not have permission to preview this campaign.",
-                level=messages.ERROR,
-            )
-
+    def response_add(self, request, obj, post_url_continue=None):
+        if "_send_campaign" in request.POST:
             return redirect(
-                "admin:mailcampaigns_mailcampaign_changelist"
+                "admin:mailcampaigns_mailcampaign_send",
+                obj.pk,
             )
 
-        context = {
-            "subject": campaign.subject,
-            "message": campaign.message,
-            "unsubscribe_url": "#preview-unsubscribe-link",
-            "current_year": timezone.now().year,
-        }
-
-        email_html = render_to_string(
-            "mailcampaigns/emails/campaign.html",
-            context,
-        )
-
-        return render(
+        return super().response_add(
             request,
-            "admin/mailcampaigns/preview.html",
-            {
-                "campaign": campaign,
-                "email_html": email_html,
-                "opts": self.model._meta,
-                "title": "Preview Campaign",
-            },
+            obj,
+            post_url_continue,
         )
 
     def send_view(self, request, object_id):
@@ -216,15 +180,14 @@ class MailCampaignAdmin(admin.ModelAdmin):
 
             try:
                 send_campaign(campaign.pk)
-
                 campaign.refresh_from_db()
 
                 self.message_user(
                     request,
                     (
                         f"Campaign finished. "
-                        f"{campaign.successful_deliveries} accepted by "
-                        f"the email server; "
+                        f"{campaign.successful_deliveries} emails "
+                        f"accepted by the email server; "
                         f"{campaign.failed_sends} failed."
                     ),
                     level=messages.SUCCESS,
@@ -242,6 +205,18 @@ class MailCampaignAdmin(admin.ModelAdmin):
                 object_id,
             )
 
+        if campaign.status == "sent":
+            self.message_user(
+                request,
+                "This campaign has already been sent.",
+                level=messages.WARNING,
+            )
+
+            return redirect(
+                "admin:mailcampaigns_mailcampaign_change",
+                object_id,
+            )
+
         return render(
             request,
             "admin/mailcampaigns/send_confirmation.html",
@@ -253,31 +228,39 @@ class MailCampaignAdmin(admin.ModelAdmin):
         )
 
 
-@admin.register(CampaignSubscription)
-class CampaignSubscriptionAdmin(admin.ModelAdmin):
+@admin.register(UnsubscribedUser)
+class UnsubscribedUserAdmin(admin.ModelAdmin):
 
     list_display = (
+        "email",
         "user",
-        "is_subscribed",
-        "subscribed_at",
         "unsubscribed_at",
-    )
-
-    list_filter = (
-        "is_subscribed",
-        "subscribed_at",
     )
 
     search_fields = (
-        "user__email",
+        "email",
         "user__username",
     )
 
-    readonly_fields = (
-        "unsubscribe_token",
-        "subscribed_at",
+    list_filter = (
         "unsubscribed_at",
     )
+
+    readonly_fields = (
+        "user",
+        "email",
+        "unsubscribe_token",
+        "unsubscribed_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(CampaignRecipient)
@@ -304,6 +287,7 @@ class CampaignRecipientAdmin(admin.ModelAdmin):
         "campaign",
         "user",
         "email",
+        "unsubscribe_token",
         "status",
         "error_message",
         "sent_at",

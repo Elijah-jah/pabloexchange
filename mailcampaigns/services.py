@@ -2,6 +2,7 @@
 from urllib.parse import urljoin
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives
 from django.core.validators import validate_email
@@ -12,30 +13,36 @@ from django.utils import timezone
 from .models import (
     MailCampaign,
     CampaignRecipient,
-    CampaignSubscription,
+    UnsubscribedUser,
 )
+
+
+User = get_user_model()
 
 
 def get_campaign_recipients():
     """
-    Return active users with an active campaign subscription.
+    Return active customers who are eligible for campaign emails.
+    Exclude customers who have unsubscribed.
     """
 
     return (
-        CampaignSubscription.objects
+        User.objects
         .filter(
-            is_subscribed=True,
-            user__is_active=True,
+            is_active=True,
+            marketing_email_consent=True,
         )
-        .exclude(user__email="")
-        .select_related("user")
+        .exclude(email="")
+        .exclude(
+            email__in=UnsubscribedUser.objects.values("email")
+        )
         .order_by("id")
     )
 
 
-def build_unsubscribe_url(subscription):
+def build_unsubscribe_url(recipient):
     """
-    Build the full unsubscribe URL for a recipient.
+    Build the full unsubscribe URL for a campaign recipient.
     """
 
     site_url = getattr(settings, "SITE_URL", "").strip()
@@ -45,7 +52,7 @@ def build_unsubscribe_url(subscription):
 
     path = reverse(
         "mailcampaigns:unsubscribe",
-        kwargs={"token": subscription.unsubscribe_token},
+        kwargs={"token": recipient.unsubscribe_token},
     )
 
     return urljoin(
@@ -56,7 +63,7 @@ def build_unsubscribe_url(subscription):
 
 def send_campaign(campaign_id):
     """
-    Send a campaign to eligible subscribed users.
+    Send a campaign to eligible customers.
 
     Previously accepted emails are never sent again when retrying
     a partially completed or failed campaign.
@@ -76,8 +83,7 @@ def send_campaign(campaign_id):
     if not getattr(settings, "SITE_URL", "").strip():
         raise ValueError("SITE_URL is not configured.")
 
-    # Atomically claim the campaign.
-    # This prevents two Admin requests from starting it simultaneously.
+    # Prevent two requests from sending the same campaign simultaneously.
     updated = (
         MailCampaign.objects
         .filter(pk=campaign_id)
@@ -101,48 +107,50 @@ def send_campaign(campaign_id):
 
     campaign.refresh_from_db()
 
-    successful = 0
-    failed = 0
-
     try:
-        subscriptions = list(get_campaign_recipients())
+        users = list(get_campaign_recipients())
 
-        for subscription in subscriptions:
+        for user in users:
 
-            user = subscription.user
-            email = user.email.strip()
+            email = user.email.strip().lower()
 
             if not email:
                 continue
 
-            # Skip malformed email addresses.
+            # Skip invalid email addresses.
             try:
                 validate_email(email)
             except ValidationError:
                 continue
 
+            # Create or retrieve this campaign's recipient record.
             recipient, created = CampaignRecipient.objects.get_or_create(
                 campaign=campaign,
                 email=email,
                 defaults={"user": user},
             )
 
-            # Do not send again if SMTP already accepted this email.
+            # Never send again if the email server already accepted it.
             if recipient.status == "sent":
                 continue
 
-            # Recheck subscription status before sending.
-            still_subscribed = CampaignSubscription.objects.filter(
-                pk=subscription.pk,
-                is_subscribed=True,
-                user__is_active=True,
+            # Check current consent and unsubscribe status immediately
+            # before sending.
+            still_eligible = User.objects.filter(
+                pk=user.pk,
+                is_active=True,
+                marketing_email_consent=True,
             ).exists()
 
-            if not still_subscribed:
+            already_unsubscribed = UnsubscribedUser.objects.filter(
+                email__iexact=email
+            ).exists()
+
+            if not still_eligible or already_unsubscribed:
                 continue
 
             try:
-                unsubscribe_url = build_unsubscribe_url(subscription)
+                unsubscribe_url = build_unsubscribe_url(recipient)
 
                 context = {
                     "subject": campaign.subject,
@@ -177,8 +185,9 @@ def send_campaign(campaign_id):
                     "text/html",
                 )
 
-                # Django returns the number of successfully accepted messages.
-                sent_count = email_message.send(fail_silently=False)
+                sent_count = email_message.send(
+                    fail_silently=False
+                )
 
                 if sent_count != 1:
                     raise RuntimeError(
@@ -214,14 +223,12 @@ def send_campaign(campaign_id):
                     ]
                 )
 
-        # Calculate final statistics from saved recipient records.
+        # Calculate statistics from saved recipient records.
         recipients = campaign.recipients.all()
 
         successful = recipients.filter(status="sent").count()
         failed = recipients.filter(status="failed").count()
 
-        # Count attempted recipients, excluding those skipped because
-        # they no longer have an active subscription.
         campaign.total_recipients = successful + failed
         campaign.successful_deliveries = successful
         campaign.failed_sends = failed
@@ -249,8 +256,6 @@ def send_campaign(campaign_id):
         return campaign
 
     except Exception:
-        # Do not leave the campaign stuck in "sending" if an
-        # unexpected database or processing error occurs.
         campaign.status = "failed"
         campaign.sent_at = timezone.now()
 

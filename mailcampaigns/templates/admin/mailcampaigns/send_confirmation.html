@@ -4,15 +4,12 @@
 {% block content %}
 <h1>Confirm Campaign</h1>
 
-<p>You are about to send this email campaign.</p>
+<p>You are about to send this email campaign to eligible customers.</p>
 
 <p><strong>Subject:</strong> {{ campaign.subject }}</p>
 <p><strong>Current status:</strong> {{ campaign.get_status_display }}</p>
 
-<p>
-    Only recipients who are eligible to receive this type of email
-    should be included.
-</p>
+<p>Please confirm that you want to proceed with sending this campaign.</p>
 
 <form method="post">
     {% csrf_token %}
