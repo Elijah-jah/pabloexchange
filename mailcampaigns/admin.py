@@ -91,24 +91,26 @@ class MailCampaignAdmin(admin.ModelAdmin):
 
         return custom_urls + super().get_urls()
 
+    @admin.display(description="Actions")
     def campaign_actions(self, obj):
+        if obj.status == "sent":
+            return format_html(
+                '<span style="color:green;font-weight:600;">{}</span>',
+                "Sent",
+            )
+
         send_url = reverse(
             "admin:mailcampaigns_mailcampaign_send",
             args=[obj.pk],
         )
 
-        if obj.status == "sent":
-            return format_html(
-                '<span style="color:green;font-weight:600;">Sent</span>'
-            )
-
         return format_html(
             '<a class="button" href="{}">Send</a>',
             send_url,
         )
-
     campaign_actions.short_description = "Actions"
 
+    @admin.display(description="Status")
     def status_display(self, obj):
         colors = {
             "draft": "#64748b",
