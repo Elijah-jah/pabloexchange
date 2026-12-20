@@ -79,10 +79,10 @@ class CampaignRecipient(models.Model):
     email = models.EmailField()
 
     unsubscribe_token = models.UUIDField(
-    default=uuid.uuid4,
-    unique=True,
-    editable=False,
-)
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+    )
 
     status = models.CharField(
         max_length=20,
@@ -139,3 +139,43 @@ class UnsubscribedUser(models.Model):
         ordering = ["-unsubscribed_at"]
         verbose_name = "Unsubscribed User"
         verbose_name_plural = "Unsubscribed Users"
+
+
+class SuppressedEmail(models.Model):
+
+    REASON_CHOICES = (
+        ("invalid_format", "Invalid Email Format"),
+        ("invalid_recipient", "Invalid or Nonexistent Recipient"),
+    )
+
+    SOURCE_CHOICES = (
+        ("format_validation", "Email Format Validation"),
+        ("smtp_rejection", "SMTP Recipient Rejection"),
+    )
+
+    email = models.EmailField(unique=True)
+
+    reason = models.CharField(
+        max_length=30,
+        choices=REASON_CHOICES,
+    )
+
+    source = models.CharField(
+        max_length=30,
+        choices=SOURCE_CHOICES,
+    )
+
+    error_message = models.TextField(
+        blank=True,
+        help_text="The error returned when the address was rejected.",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.email
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Suppressed Email"
+        verbose_name_plural = "Suppressed Emails"

@@ -1,6 +1,5 @@
 
 from django.shortcuts import get_object_or_404, render
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 
@@ -18,12 +17,10 @@ def unsubscribe(request, token):
 
     if request.method == "POST":
 
-        # Save the email address permanently in the unsubscribe list.
         UnsubscribedUser.objects.get_or_create(
             email=recipient.email.lower(),
             defaults={
                 "user": recipient.user,
-                "unsubscribed_at": timezone.now(),
             },
         )
 
@@ -32,7 +29,6 @@ def unsubscribe(request, token):
             "mailcampaigns/unsubscribe_success.html",
         )
 
-    # GET displays the confirmation page without unsubscribing.
     return render(
         request,
         "mailcampaigns/unsubscribe_confirm.html",

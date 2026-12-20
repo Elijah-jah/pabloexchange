@@ -7,6 +7,7 @@ from django.utils.html import format_html
 from .models import (
     MailCampaign,
     UnsubscribedUser,
+    SuppressedEmail,
 )
 
 
@@ -16,8 +17,6 @@ class MailCampaignAdmin(admin.ModelAdmin):
     add_form_template = (
         "admin/mailcampaigns/mailcampaign/add_form.html"
     )
-
-    
 
     list_display = (
         "subject",
@@ -36,10 +35,7 @@ class MailCampaignAdmin(admin.ModelAdmin):
         "sent_at",
     )
 
-    search_fields = (
-        "subject",
-        "message",
-    )
+    search_fields = ("subject", "message")
 
     readonly_fields = (
         "status",
@@ -76,10 +72,17 @@ class MailCampaignAdmin(admin.ModelAdmin):
 
     @admin.display(description="Actions")
     def campaign_actions(self, obj):
+
         if obj.status == "sent":
             return format_html(
                 '<span style="color:green;font-weight:600;">{}</span>',
                 "Sent",
+            )
+
+        if obj.status == "sending":
+            return format_html(
+                '<span style="color:#2563eb;font-weight:600;">{}</span>',
+                "Processing",
             )
 
         send_url = reverse(
@@ -91,10 +94,10 @@ class MailCampaignAdmin(admin.ModelAdmin):
             '<a class="button" href="{}">Send</a>',
             send_url,
         )
-    campaign_actions.short_description = "Actions"
 
     @admin.display(description="Status")
     def status_display(self, obj):
+
         colors = {
             "draft": "#64748b",
             "sending": "#2563eb",
@@ -109,15 +112,15 @@ class MailCampaignAdmin(admin.ModelAdmin):
             obj.get_status_display(),
         )
 
-    status_display.short_description = "Status"
-
     def save_model(self, request, obj, form, change):
+
         if not change and request.user.is_authenticated:
             obj.created_by = request.user
 
         super().save_model(request, obj, form, change)
 
     def response_add(self, request, obj, post_url_continue=None):
+
         if "_send_campaign" in request.POST:
             return redirect(
                 "admin:mailcampaigns_mailcampaign_send",
@@ -131,6 +134,7 @@ class MailCampaignAdmin(admin.ModelAdmin):
         )
 
     def send_view(self, request, object_id):
+
         campaign = get_object_or_404(
             MailCampaign,
             pk=object_id,
@@ -149,39 +153,22 @@ class MailCampaignAdmin(admin.ModelAdmin):
 
         if request.method == "POST":
 
-            if campaign.status in ("sending", "sent"):
-                self.message_user(
-                    request,
-                    "This campaign is already being processed or has been sent.",
-                    level=messages.WARNING,
-                )
-
-                return redirect(
-                    "admin:mailcampaigns_mailcampaign_change",
-                    object_id,
-                )
-
-            from .services import send_campaign
+            from .services import queue_campaign
 
             try:
-                send_campaign(campaign.pk)
-                campaign.refresh_from_db()
+                queue_campaign(campaign.pk)
 
                 self.message_user(
                     request,
-                    (
-                        f"Campaign finished. "
-                        f"{campaign.successful_deliveries} emails "
-                        f"accepted by the email server; "
-                        f"{campaign.failed_sends} failed."
-                    ),
+                    "Campaign successfully queued. "
+                    "It will be processed by the scheduled job.",
                     level=messages.SUCCESS,
                 )
 
             except Exception as exc:
                 self.message_user(
                     request,
-                    f"Campaign could not be sent: {exc}",
+                    f"Campaign could not be queued: {exc}",
                     level=messages.ERROR,
                 )
 
@@ -190,10 +177,11 @@ class MailCampaignAdmin(admin.ModelAdmin):
                 object_id,
             )
 
-        if campaign.status == "sent":
+        if campaign.status in ("sending", "sent"):
+
             self.message_user(
                 request,
-                "This campaign has already been sent.",
+                "This campaign is already processing or has been sent.",
                 level=messages.WARNING,
             )
 
@@ -227,9 +215,7 @@ class UnsubscribedUserAdmin(admin.ModelAdmin):
         "user__username",
     )
 
-    list_filter = (
-        "unsubscribed_at",
-    )
+    list_filter = ("unsubscribed_at",)
 
     readonly_fields = (
         "user",
@@ -237,6 +223,47 @@ class UnsubscribedUserAdmin(admin.ModelAdmin):
         "unsubscribe_token",
         "unsubscribed_at",
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SuppressedEmail)
+class SuppressedEmailAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "email",
+        "reason",
+        "source",
+        "created_at",
+    )
+
+    list_filter = (
+        "reason",
+        "source",
+        "created_at",
+    )
+
+    search_fields = (
+        "email",
+        "error_message",
+    )
+
+    readonly_fields = (
+        "email",
+        "reason",
+        "source",
+        "error_message",
+        "created_at",
+    )
+
+    ordering = ("-created_at",)
 
     def has_add_permission(self, request):
         return False
