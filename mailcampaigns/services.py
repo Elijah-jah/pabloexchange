@@ -7,7 +7,7 @@ from urllib.parse import urljoin
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMessage
 from django.core.validators import validate_email
 from django.db import connection, transaction
 from django.template.loader import render_to_string
@@ -355,17 +355,12 @@ def send_one_recipient(campaign, recipient):
             "current_year": timezone.now().year,
         }
 
-        html_content = render_to_string(
-            "mailcampaigns/emails/campaign.html",
-            context,
-        )
-
         text_content = render_to_string(
             "mailcampaigns/emails/campaign.txt",
             context,
         )
 
-        email_message = EmailMultiAlternatives(
+        email_message = EmailMessage(
             subject=campaign.subject,
             body=text_content,
             from_email=settings.DEFAULT_FROM_EMAIL,
@@ -374,11 +369,6 @@ def send_one_recipient(campaign, recipient):
                 "List-Unsubscribe": f"<{unsubscribe_url}>",
                 "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
             },
-        )
-
-        email_message.attach_alternative(
-            html_content,
-            "text/html",
         )
 
         sent_count = email_message.send(
