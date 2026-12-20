@@ -1,0 +1,10 @@
+{{ subject }}
+
+{{ message }}
+
+Thank you for being part of PabloExchange.
+
+The PabloExchange Team
+
+Unsubscribe from campaign emails:
+{{ unsubscribe_url }}

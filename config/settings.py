@@ -120,6 +120,7 @@ INSTALLED_APPS = [
     'cloudinary',
     "gifts",
     'giftcards',
+    'mailcampaigns',
 ]
 
 SMS_MARGIN_MULTIPLIER = 1.4   # 1.4 = 40% markup on live provider prices; adjust freely
@@ -283,6 +284,10 @@ JAZZMIN_SETTINGS = {
         "countries": "fas fa-globe-africa",
         "wallet": "fas fa-wallet",
         "django_apscheduler": "fas fa-clock",
+        "mailcampaigns": "fas fa-envelope-open-text",
+        "mailcampaigns.mailcampaign": "fas fa-paper-plane",
+        "mailcampaigns.campaignsubscription": "fas fa-envelope",
+        "mailcampaigns.campaignrecipient": "fas fa-users",
     },
     "default_icon_parents": "fas fa-chevron-circle-right",
     "default_icon_children": "fas fa-circle",
@@ -356,3 +361,8 @@ DARASMS_BASE_URL = config(
 DARASMS_MAX_PRICE = config('DARASMS_MAX_PRICE', default=50, cast=float)
 
 SMS_PROVIDER = config('SMS_PROVIDER', default='darasms')
+
+SITE_URL = config(
+    "SITE_URL",
+    default="https://pabloexchange.com",
+)

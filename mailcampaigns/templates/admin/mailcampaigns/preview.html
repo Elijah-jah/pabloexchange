@@ -1,0 +1,22 @@
+
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<h1>Campaign Preview</h1>
+
+<p><strong>Subject:</strong> {{ campaign.subject }}</p>
+
+<div style="background:#e5e7eb;padding:20px;border-radius:8px;">
+    <iframe
+        srcdoc="{{ email_html|escape }}"
+        style="width:100%;height:750px;border:0;background:white;border-radius:8px;"
+        title="Email preview">
+    </iframe>
+</div>
+
+<p style="margin-top:20px;">
+    <a href="{% url 'admin:mailcampaigns_mailcampaign_change' campaign.pk %}">
+        Back to Campaign
+    </a>
+</p>
+{% endblock %}

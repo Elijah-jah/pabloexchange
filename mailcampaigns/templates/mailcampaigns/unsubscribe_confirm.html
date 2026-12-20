@@ -1,0 +1,26 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Unsubscribe | PabloExchange</title>
+</head>
+<body style="margin:0;background:#f3f5f9;font-family:Arial,sans-serif;color:#1f2937;">
+    <div style="max-width:480px;margin:80px auto;padding:35px;background:#fff;border-radius:12px;text-align:center;">
+        <h2 style="color:#111827;">PabloExchange</h2>
+        <h3>Unsubscribe from emails?</h3>
+        <p style="color:#64748b;line-height:1.7;">
+            If you unsubscribe, you will no longer receive campaign emails from PabloExchange.
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+            <button type="submit"
+                style="background:#dc2626;color:white;border:0;padding:13px 25px;border-radius:7px;cursor:pointer;">
+                Confirm Unsubscribe
+            </button>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+    {% if original %}
+        <li>
+            <a href="{% url 'admin:mailcampaigns_mailcampaign_preview' original.pk %}">
+                Preview Email
+            </a>
+        </li>
+        <li>
+            <a href="{% url 'admin:mailcampaigns_mailcampaign_send' original.pk %}">
+                Send Campaign
+            </a>
+        </li>
+    {% endif %}
+    {{ block.super }}
+{% endblock %}

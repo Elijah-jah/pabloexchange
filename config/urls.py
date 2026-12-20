@@ -13,6 +13,7 @@ urlpatterns = [
     path('', include('marketplace.urls')),
     path('pricing/', include('pricing.urls')),
     path("", include("giftcards.urls")),
+    path("mail/", include("mailcampaigns.urls")),
 ]
 
 # Serve uploaded product images locally in development only.

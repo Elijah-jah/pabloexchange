@@ -1,0 +1,29 @@
+
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<h1>Confirm Campaign</h1>
+
+<p>You are about to send this email campaign.</p>
+
+<p><strong>Subject:</strong> {{ campaign.subject }}</p>
+<p><strong>Current status:</strong> {{ campaign.get_status_display }}</p>
+
+<p>
+    Only recipients who are eligible to receive this type of email
+    should be included.
+</p>
+
+<form method="post">
+    {% csrf_token %}
+
+    <button type="submit" class="default">
+        Confirm and Send Campaign
+    </button>
+
+    <a href="{% url 'admin:mailcampaigns_mailcampaign_change' campaign.pk %}"
+       class="button">
+        Cancel
+    </a>
+</form>
+{% endblock %}
