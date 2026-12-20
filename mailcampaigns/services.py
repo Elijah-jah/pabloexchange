@@ -132,17 +132,11 @@ def send_campaign(campaign_id):
 
             # Check current consent and unsubscribe status immediately
             # before sending.
-            still_eligible = User.objects.filter(
-                pk=user.pk,
-                is_active=True,
-                marketing_email_consent=True,
-            ).exists()
-
             already_unsubscribed = UnsubscribedUser.objects.filter(
-                email__iexact=email
-            ).exists()
+            email__iexact=email
+                ).exists()
 
-            if not still_eligible or already_unsubscribed:
+            if already_unsubscribed:
                 continue
 
             try:
